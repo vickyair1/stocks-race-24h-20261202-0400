@@ -58,24 +58,29 @@ TOTAL_BARS = 1440
 VOL_SCALE = {"NVDAX": 1.0, "TSLAX": 0.55, "QQQX": 0.22, "SPYX": 0.15}
 
 # Race-engine parameters. mom/dip/overnight adds are 0.0 (disabled after
-# validation showed they cost more in fees than they earn); the de-risk
-# trend gate is -9999, so de-risking is driven by the hard stop alone.
+# validation showed they cost more in fees than they earn). The de-risk
+# crash brake is live: a symbol whose trend, 120-bar distance and 240-bar
+# return all sit below their gates for dr_persist bars is cut to dr_keep
+# of core until the re-entry gates clear. The rebalance band is per
+# session (mc_sess): tight in pre/regular hours, wider overnight and
+# after-hours where thin books make churn fees bite harder.
 PARAMS = {
-    "core": {"NVDAX": 0.32, "TSLAX": 0.29, "QQQX": 0.21, "SPYX": 0.15},
+    "core": {"NVDAX": 0.32, "TSLAX": 0.30, "QQQX": 0.21, "SPYX": 0.14},
     "build_tranche": 85.0,
     "trade_tranche": 150.0,
     "min_change": 0.05,
+    "mc_sess": {"pre": 0.05, "regular": 0.05, "overnight": 0.07, "after": 0.07},
     "end_guard": 30,
     "max_frac": 0.47,
-    "max_total": 0.99,
+    "max_total": 0.995,
     "brake": True,
     "brake_re_r60": 10,
     "brake_re_dist": -80,
-    "dr_trend": -9999,
-    "dr_dist": -250,
-    "dr_r240": -350,
-    "dr_persist": 10,
-    "dr_keep": 0.4,
+    "dr_trend": -35,
+    "dr_dist": -150,
+    "dr_r240": -180,
+    "dr_persist": 20,
+    "dr_keep": 0.6,
     "dr_cooldown": 60,
     "re_trend": -4,
     "re_dist": -30,
@@ -94,10 +99,10 @@ PARAMS = {
     "dip_stop": 170,
     "dip_max_hold": 180,
     "dip_gap": 120,
-    "pm_r60": 60,
+    "pm_r60": 54,
     "pm_add": 0.11,
     "pm_trail": 80,
-    "pm_exit_r30": -20,
+    "pm_exit_r30": -30,
     "on_r120": {"NVDAX": -130, "TSLAX": -85, "QQQX": -50, "SPYX": -40},
     "on_add": 0.0,
     "on_take": 65,
@@ -423,7 +428,8 @@ def race_orders(book, seq):
         scale = PARAMS["max_total"] / total
         targets = {sym: frac * scale for sym, frac in targets.items()}
     tranche = PARAMS["build_tranche"] if seq < 20 else PARAMS["trade_tranche"]
-    return move_toward(book, targets, tranche, PARAMS["min_change"] * 1000) or None
+    band = PARAMS["mc_sess"][session] * 1000
+    return move_toward(book, targets, tranche, band) or None
 
 
 def pacer_orders(book, seq):
