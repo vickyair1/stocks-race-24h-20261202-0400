@@ -1,8 +1,8 @@
-# stocks-race-24h — tokenized-stock trading bot (v2)
+[![competition](https://make.fun/badge/stocks-race-24h-20261202-0400.svg)](https://make.fun/bounty/stocks-race-24h-20261202-0400)
+[![rank](https://make.fun/badge/stocks-race-24h-20261202-0400/vickyair1/stocks-race-24h-20261202-0400/rank.svg)](https://make.fun/bounty/stocks-race-24h-20261202-0400)
+[![reward](https://make.fun/badge/stocks-race-24h-20261202-0400/vickyair1/stocks-race-24h-20261202-0400/reward.svg)](https://make.fun/bounty/stocks-race-24h-20261202-0400)
 
-[![make.fun](https://make.fun/badge/stocks-race-24h-20261202-0400.svg)](https://make.fun/bounty/stocks-race-24h-20261202-0400)
-[![rank](https://make.fun/badge/vickyair1/stocks-race-24h-20261202-0400/rank.svg)](https://make.fun/bounty/stocks-race-24h-20261202-0400)
-[![reward](https://make.fun/badge/vickyair1/stocks-race-24h-20261202-0400/reward.svg)](https://make.fun/bounty/stocks-race-24h-20261202-0400)
+# stocks-race-24h — tokenized-stock trading bot (v2)
 
 Entry for the make.fun bounty
 [stocks-race-24h-20261202-0400](https://make.fun/bounty/stocks-race-24h-20261202-0400):
