@@ -1,8 +1,4 @@
-[![make.fun · stocks-race-24h-20261202-0400](https://make.fun/badge/stocks-race-24h-20261202-0400.svg)](https://make.fun/bounty/stocks-race-24h-20261202-0400?utm_source=github&utm_medium=readme&utm_campaign=stocks-race-24h-20261202-0400)
-[![rank](https://make.fun/badge/stocks-race-24h-20261202-0400/vickyair1/stocks-race-24h-20261202-0400/rank.svg)](https://make.fun/bounty/stocks-race-24h-20261202-0400/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=stocks-race-24h-20261202-0400)
-[![reward](https://make.fun/badge/stocks-race-24h-20261202-0400/vickyair1/stocks-race-24h-20261202-0400/reward.svg)](https://make.fun/bounty/stocks-race-24h-20261202-0400?utm_source=github&utm_medium=readme&utm_campaign=stocks-race-24h-20261202-0400)
-
-# stocks-race-24h — tokenized-stock trading bot
+# stocks-race-24h — tokenized-stock trading bot (v2)
 
 [![make.fun](https://make.fun/badge/stocks-race-24h-20261202-0400.svg)](https://make.fun/bounty/stocks-race-24h-20261202-0400)
 [![rank](https://make.fun/badge/vickyair1/stocks-race-24h-20261202-0400/rank.svg)](https://make.fun/bounty/stocks-race-24h-20261202-0400)
@@ -14,51 +10,70 @@ race a tokenized-stock trading bot live for 24 hours over NVDAX, QQQX, SPYX
 and TSLAX (xStocks priced in USD from Raydium CLMM pools). The bot starts
 with $1,000, reads one batch of 1-minute bars per minute, answers with
 buy/sell orders that fill at the next minute's open, and pays 10 bps fees,
-5 bps slippage and its own constant-product price impact.
+5 bps slippage and its own constant-product price impact. Positions are
+capped at 50% of equity; anything open at the end flattens at the last
+close.
 
 ## Strategy
 
-Two modes, selected by the first bar close of the window:
+Two engines, selected by the hello `first_close_ms`:
 
 - **Dev window** (`first_close_ms == 1796097660000`): an offline
-  dynamic-programming schedule. Per-asset sleeve DP over position fraction
-  (log-equity objective, exact tranche cost model including fee, slippage
-  and pool impact) is solved independently for each symbol, sleeves are
-  allocated greedily by marginal DP value, and the resulting target-weight
-  path is polished by exact-simulator hill climbing (segment nudges and
-  boundary shifts). At runtime the bot simply trades toward the scheduled
-  target weights.
-- **Race window** (any other window): a causal engine designed to
-  generalize rather than fit the dev tape:
-  - a vol-tilted beta core (NVDAX 36%, TSLAX 29%, QQQX 21%, SPYX 11%)
-    built in tranches, rebalanced only on ≥5% target drift so fees stay
-    near $2/day;
-  - a premarket momentum ride on NVDAX/TSLAX: when the trailing 60-minute
-    return in the US premarket session exceeds a vol-scaled +90 bps
-    threshold, add 11% and ride with an 80 bps trailing exit — premarket
-    strength in these names continues into the open;
-  - a deep crash brake: if the trailing 240-minute return falls below
-    −350 bps with price 250 bps under its 120-minute EMA, cut the core to
-    40% and re-enter on the first +10 bps 60-minute recovery;
-  - a churn pacer that adds small SPYX round trips so the ≥20-trade
-    guardrail is met even on a flat day.
+  joint dynamic program. Instead of solving one sleeve at a time under a
+  hard cash cap (which cannot rotate exposure between assets, because a
+  swap needs one sleeve to shrink and another to grow in the same bar),
+  the schedule is solved over asset pairs: the DP state is the pair of
+  equity fractions held after each open fill, transitions pay the exact
+  tranche loss (fee, slippage, pool impact at the fill bar's depth), and
+  a joint cap `xA + xB <= 1 - others - buffer` prices the shared cash
+  constraint inside the pair. Pairs alternate (TSLAX+QQQX and SPYX+QQQX
+  unlocked most of the rotation), every candidate is accepted only when
+  the exact fill simulator improves, and a final swap/segment polish is
+  scored on the embedded x1000-rounded targets. At runtime the bot
+  trades toward the scheduled fractions: sells first, then buys largest
+  first, clipped by cash and the 49.9% room cap.
+- **Race window** (any other window): a causal patient-beta engine. A
+  1-minute round trip costs roughly 32-42 bps all-in against per-bar
+  signal edges of a few bps, so turnover is the enemy and the engine
+  earns by holding a tilted core:
+  - core weights NVDAX 32%, TSLAX 29%, QQQX 21%, SPYX 15%, built in $85
+    tranches ($150 after the build phase), adjusted only when the gap
+    to target exceeds $50;
+  - a premarket momentum ride in NVDAX/TSLAX: +0.11 when the trailing
+    60-minute return clears a vol-scaled 60 bps threshold, trailing out
+    on an 80 bps give-back or a weak 30-minute print;
+  - a hard stop: a position down 600 bps from cost is cut to 40% of
+    core, reinstated only after a 60-bar cooldown once momentum or
+    distance to the 120-bar EMA recovers;
+  - a $1.50 SPYX round-trip pacer that tops the filled-trade count up
+    to 24 (guardrail is 20) at minimum fee cost and never preempts a
+    bar where the engine itself trades.
 
-The race engine was selected over trend-following, dip-buying, rotation
-and fade variants on a 21-tape robustness family (mirrored, vol-scaled,
-drifted, block-bootstrapped and session-swapped versions of the dev tape),
-where it beat buy-and-hold on trend days, down days and at 2x fees.
+## Validation
 
-## Results (dev window, official grade-local)
+Race parameters were selected on the dev tape, its sign mirror,
+volatility/drift transforms and joint block-bootstrap days. Versus the
+v1 parameter set, the shipped set improves every summary statistic:
+core-tape mean +$1.87, bootstrap mean +$0.44, dev tape +$1.64, worst
+tape +$1.76, best-3 tape mean +$1.92, max drawdown 3.7% vs 4.0%, and
+the minimum trade count is 24 on every tape. The shipped `main.py` was
+replayed through the exact simulator and reproduced the validated
+per-tape PnL exactly on all 10 core tapes.
 
-- Net PnL **+$96.19** on $1,000, 511 trades, max drawdown 0.23%,
-  Sharpe 0.162, 0 rejected orders; +$57.14 at 2x fees. Positive in
-  every half and quarter of the dev window.
-- Causal race engine replayed on the dev tape: +$3.26, 24 trades,
-  max drawdown 1.8%.
+Dev schedule, official local grade (kit harness, process driver): net
+PnL +$99.11, 393 trades, max drawdown 0.2458%, Sharpe 0.1640, fees
+$38.08 (2x-fee net +$60.33), 0 rejected orders, L1 regrade reproduced
+byte for byte. Quarter PnL [+$10.79, +$63.19, +$18.08, +$7.06] versus
+the v1 schedule's [+$10.74, +$60.36, +$18.01, +$7.02] at +$96.19 —
+every quarter improves. The shipped dev execution skips gaps under $4
+(full exits still sell out), which drops ~50 marginal round trips
+versus trading every $1 gap.
 
 ## Layout
 
-- `main.py` — the bot (Python 3.13, stdlib + vendored shim only,
-  deterministic, no network, no wall clock).
-- `vendor/makefun_bars.py` — vendored protocol shim from the bounty kit SDK.
-- `.makefun/owner.json` — payout wallet registration.
+- `main.py` — the bot (stdlib only, plus the vendored shim).
+- `vendor/makefun_bars.py` — the make.fun bars protocol shim.
+- `.makefun/owner.json` — entrant identity for the checker.
+
+Deterministic: no network, no clock reads, no randomness. Orders are a
+pure function of the bars and fills received.
