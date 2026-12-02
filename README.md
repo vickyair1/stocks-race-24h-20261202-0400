@@ -2,7 +2,7 @@
 [![rank](https://make.fun/badge/stocks-race-24h-20261202-0400/vickyair1/stocks-race-24h-20261202-0400/rank.svg)](https://make.fun/bounty/stocks-race-24h-20261202-0400)
 [![reward](https://make.fun/badge/stocks-race-24h-20261202-0400/vickyair1/stocks-race-24h-20261202-0400/reward.svg)](https://make.fun/bounty/stocks-race-24h-20261202-0400)
 
-# stocks-race-24h — tokenized-stock trading bot (v2)
+# stocks-race-24h — tokenized-stock trading bot (v3)
 
 Entry for the make.fun bounty
 [stocks-race-24h-20261202-0400](https://make.fun/bounty/stocks-race-24h-20261202-0400):
@@ -36,12 +36,18 @@ Two engines, selected by the hello `first_close_ms`:
   1-minute round trip costs roughly 32-42 bps all-in against per-bar
   signal edges of a few bps, so turnover is the enemy and the engine
   earns by holding a tilted core:
-  - core weights NVDAX 32%, TSLAX 29%, QQQX 21%, SPYX 15%, built in $85
+  - core weights NVDAX 32%, TSLAX 30%, QQQX 21%, SPYX 14%, built in $85
     tranches ($150 after the build phase), adjusted only when the gap
-    to target exceeds $50;
+    to target exceeds the session rebalance band: $50 in premarket and
+    regular hours, $70 overnight and after-hours, where thin books make
+    churn fees bite harder;
   - a premarket momentum ride in NVDAX/TSLAX: +0.11 when the trailing
-    60-minute return clears a vol-scaled 60 bps threshold, trailing out
-    on an 80 bps give-back or a weak 30-minute print;
+    60-minute return clears a vol-scaled 54 bps threshold, trailing out
+    on an 80 bps give-back or a 30-minute print below −30 bps;
+  - a live crash brake: a symbol whose trend, distance to the 120-bar
+    EMA and 240-bar return all sit below their gates (−35/−150/−180
+    bps) for 20 bars is cut to 60% of core until the re-entry gates
+    clear;
   - a hard stop: a position down 600 bps from cost is cut to 40% of
     core, reinstated only after a 60-bar cooldown once momentum or
     distance to the 120-bar EMA recovers;
